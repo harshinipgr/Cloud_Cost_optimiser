@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cco
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: cco_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cco -d cco_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      JWT_SECRET_KEY: ci-only-secret-key-not-used-anywhere
+      APP_ENV: test
+      POSTGRES_HOST: localhost
+      POSTGRES_USER: cco
+      POSTGRES_PASSWORD: ci-only-password
+      POSTGRES_DB: cco_test
+      MONGO_URL: mongodb://localhost:27017
+      MONGO_DB: cco_metrics_test
+      REDIS_URL: redis://localhost:6379/0
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - name: Unit tests
+        run: pytest -q -m "not integration"
+      - name: Integration tests (Postgres, MongoDB, Redis)
+        run: pytest -q -m integration -rs
+        env:
+          RUN_INTEGRATION: "1"

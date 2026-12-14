@@ -1,0 +1,20 @@
+# Tool configuration only (the backend is not packaged). Pinning the lint rule set here
+# keeps local runs and CI identical even when ruff changes its defaults.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: needs real Postgres, MongoDB and Redis (set RUN_INTEGRATION=1; destroys data in POSTGRES_DB, which must end in _test)",
+]
